@@ -1,0 +1,61 @@
+# Push a tag like v1.0.1 → tests run, a single-file Headroom.exe is built with that version,
+# and a GitHub Release is published with the exe and its SHA-256. The in-app updater picks it up.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to (re)build, e.g. v1.0.1'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version from tag
+        shell: pwsh
+        run: |
+          $v = $env:TAG.TrimStart('v','V').Split('-')[0]
+          if ($v -notmatch '^\d+\.\d+(\.\d+)?$') { throw "Tag '$env:TAG' is not a version like v1.2.3" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: dotnet test tests/Headroom.Tests -c Release
+
+      - name: Publish single-file exe
+        run: dotnet publish src/Headroom.App -c Release -r win-x64 -o dist -p:Version=${{ env.VERSION }} -p:DebugType=none
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist/Headroom.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  Headroom.exe" | Out-File -Encoding ascii -NoNewline dist/Headroom.exe.sha256
+          Get-Content dist/Headroom.exe.sha256
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG dist/Headroom.exe dist/Headroom.exe.sha256 --clobber
+          } else {
+            gh release create $env:TAG dist/Headroom.exe dist/Headroom.exe.sha256 --title "Headroom $env:VERSION" --generate-notes
+          }

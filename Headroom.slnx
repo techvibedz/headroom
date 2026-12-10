@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Headroom.Core/Headroom.Core.csproj" />
+    <Project Path="src/Headroom.App/Headroom.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Headroom.Tests/Headroom.Tests.csproj" />
+  </Folder>
+</Solution>

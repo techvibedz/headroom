@@ -1,0 +1,7 @@
+<Project>
+  <!-- Keep bin/obj on a short path: deep checkouts hit Windows' 260-char MAX_PATH during NuGet runtime copies. -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(TEMP)\headroom-artifacts</ArtifactsPath>
+  </PropertyGroup>
+</Project>
