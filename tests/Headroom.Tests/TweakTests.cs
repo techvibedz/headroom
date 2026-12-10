@@ -18,6 +18,9 @@ internal sealed class FakeRegistry : IRegistryStore
     }
 
     public void Delete(RegHive h, string k, string n) => Values.Remove((h, k, n));
+
+    public IReadOnlyList<string> ValueNames(RegHive h, string k)
+        => Values.Keys.Where(x => x.Item1 == h && string.Equals(x.Item2, k, StringComparison.OrdinalIgnoreCase)).Select(x => x.Item3).ToList();
 }
 
 internal sealed class FakePower : IPowerApi

@@ -25,10 +25,15 @@ public sealed class RegistryDwordTweak(
     string id, string title, string description, string impact,
     IRegistryStore reg, RegHive hive, string key, string name,
     uint desired, uint? windowsDefault, Func<uint, string> describe,
-    TweakTier tier = TweakTier.Safe, bool recommended = true) : Tweak
+    TweakTier tier = TweakTier.Safe, bool recommended = true,
+    string category = "Windows", bool admin = false, string? target = null, string? targetLabel = null) : Tweak
 {
     public override TweakTier Tier => tier;
     public override bool Recommended => recommended;
+    public override string Category => category;
+    public override bool RequiresAdmin => admin || tier == TweakTier.NeedsReboot;
+    public override string? Target => target;
+    public override string? TargetLabel => targetLabel ?? target;
     public override string Id => id;
     public override string Title => title;
     public override string Description => description;
@@ -59,8 +64,9 @@ public sealed class RegistryDwordTweak(
 public sealed class StringFieldTweak(
     string id, string title, string description, string impact,
     IRegistryStore reg, RegHive hive, string key, string name,
-    string field, string desired, string? target = null, string? targetLabel = null) : Tweak
+    string field, string desired, string? target = null, string? targetLabel = null, string category = "Windows") : Tweak
 {
+    public override string Category => category;
     public override string Id => id;
     public override string Title => title;
     public override string Description => description;
@@ -108,6 +114,7 @@ public sealed class StringFieldTweak(
 /// <summary>Windows 11 Settings → Power → Power mode, for the power source currently in use.</summary>
 public sealed class PowerModeTweak(IPowerApi power) : Tweak
 {
+    public override string Category => "Power";
     public static readonly Guid BestPerformance = new("ded574b5-45a0-4f42-8737-46345c09c238");
 
     public override string Id => "power-mode-best-performance";
@@ -145,6 +152,7 @@ public sealed class PowerModeTweak(IPowerApi power) : Tweak
 /// <summary>Sets a display to the highest refresh rate its driver offers at the current resolution.</summary>
 public sealed class DisplayRefreshTweak(IDisplayApi display, string device) : Tweak
 {
+    public override string Category => "Display";
     public override string Id => "display-max-refresh";
     public override string? Target => device;
     public override string? TargetLabel => device.Replace(@"\\.\", "");

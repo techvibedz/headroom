@@ -32,6 +32,8 @@ public sealed class AppSettings
 {
     public bool KeepRunningInTray { get; set; }
     public bool AutoCheckUpdates { get; set; } = true;
+    public bool GameBoost { get; set; } = true;
+    public Headroom.Core.Boost.BoostOptions Boost { get; set; } = new();
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     public static string PathOf => System.IO.Path.Combine(

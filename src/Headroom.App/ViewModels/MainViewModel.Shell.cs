@@ -17,7 +17,7 @@ public sealed class ParamCommand(Action<object?> execute) : ICommand
 /// <summary>Page indices in the navigation. Keep in sync with the TabItem order in MainWindow.xaml.</summary>
 public static class Pages
 {
-    public const int Home = 0, Live = 1, Frames = 2, Diagnose = 3, Benchmark = 4, Advisor = 5, Tweaks = 6, System = 7, Settings = 8;
+    public const int Home = 0, Optimize = 1, Live = 2, Frames = 3, Diagnose = 4, Benchmark = 5, Advisor = 6, Tweaks = 7, System = 8, Settings = 9;
 }
 
 public sealed partial class MainViewModel
@@ -188,11 +188,11 @@ public sealed partial class MainViewModel
 
     public IReadOnlyList<GuideStep> GuideSteps => _guideSteps ??=
     [
-        Step(1, "Fix the basics", "Open System check. Fix anything marked \"Fix this\": plugged in, display at full refresh rate, power mode. These are free FPS.", "System check", Pages.System),
-        Step(2, "Find what's limiting your game", "Run Headroom as admin, start your game, play for a minute, then press Diagnose. You'll see whether the GPU, CPU, VRAM, RAM, disk or a frame cap is the limit, and the evidence.", "Diagnose", Pages.Diagnose),
-        Step(3, "Change the right settings", "Advisor ranks in-game settings for that exact limit (GPU-bound and CPU-bound need opposite fixes). Tweaks has the Windows settings worth applying.", "Advisor", Pages.Advisor),
-        Step(4, "Prove it with an A/B test", "Press \"Test it\" on any suggestion, or pick a tweak on Benchmark. Play the same spot for each run; Headroom says whether it's really better or just noise. Keep what wins.", "Benchmark", Pages.Benchmark),
-        Step(5, "Automate it per game", "Save a game profile on Tweaks: its settings switch on when the game starts and undo themselves when it closes. Turn on tray mode in Settings so it keeps working.", "Tweaks", Pages.Tweaks),
+        Step(1, "Run as admin and press Optimize", "Relaunch as admin (top right), open Optimize, press \"Optimize everything\". Headroom applies the power plan, laptop performance mode, NVIDIA driver settings, CPU scheduling and the rest in one go. Restart once if it asks.", "Optimize", Pages.Optimize),
+        Step(2, "Leave Game Boost on", "With Game Boost on, Headroom notices when a game starts: it gets High priority, browsers and launchers are slowed, Search indexing pauses, memory cache is freed. Everything goes back when the game closes. Turn on tray mode in Settings so it works while the window is closed.", "Optimize", Pages.Optimize),
+        Step(3, "Trim startup apps", "On Optimize, disable programs you don't need starting with Windows. Less running in the background means fewer stutters.", "Optimize", Pages.Optimize),
+        Step(4, "Find what's still limiting you", "Start your game, play for a minute, then press Diagnose. You'll see whether the GPU, CPU, VRAM, RAM, disk or a frame cap is the limit; Advisor then ranks in-game settings for that limit.", "Diagnose", Pages.Diagnose),
+        Step(5, "Prove it with an A/B test", "Not sure a change helped? Benchmark runs baseline and changed in ABBA order and tells you if it's really better or just noise. Undo anything that didn't help in one click.", "Benchmark", Pages.Benchmark),
     ];
     private IReadOnlyList<GuideStep>? _guideSteps;
 

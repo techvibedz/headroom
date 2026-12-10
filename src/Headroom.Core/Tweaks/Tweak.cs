@@ -1,8 +1,8 @@
 namespace Headroom.Core.Tweaks;
 
 /// <summary>
-/// Safe: instant, no reboot, no admin, exact revert. NeedsReboot / GuidanceOnly are reserved for Phase 5
-/// and are never applied by this engine.
+/// Safe: instant, exact revert (may still need admin, see <see cref="Tweak.RequiresAdmin"/>).
+/// NeedsReboot: takes effect after a restart; a restore point is made first. GuidanceOnly: never applied.
 /// </summary>
 public enum TweakTier { Safe, NeedsReboot, GuidanceOnly }
 
@@ -39,8 +39,11 @@ public abstract class Tweak
     /// <summary>False for troubleshooting-only tweaks that most PCs should leave alone.</summary>
     public virtual bool Recommended => true;
 
-    /// <summary>NeedsReboot tweaks write machine-wide settings, so they need administrator rights.</summary>
-    public bool RequiresAdmin => Tier == TweakTier.NeedsReboot;
+    /// <summary>Machine-wide settings need administrator rights. NeedsReboot tweaks always do.</summary>
+    public virtual bool RequiresAdmin => Tier == TweakTier.NeedsReboot;
+
+    /// <summary>Group shown in the Optimize page (Power, CPU, GPU, Laptop, Input, Windows, Background, Startup).</summary>
+    public virtual string Category => "Windows";
 
     /// <summary>For per-item tweaks (a game's exe path, a display device). Null for global tweaks.</summary>
     public virtual string? Target => null;

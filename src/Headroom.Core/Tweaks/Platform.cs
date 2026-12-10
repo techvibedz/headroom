@@ -8,12 +8,14 @@ namespace Headroom.Core.Tweaks;
 
 public enum RegHive { CurrentUser, LocalMachine }
 
-public enum RegKind { Dword, String }
+public enum RegKind { Dword, String, Binary }
 
 public sealed record RegValue(RegKind Kind, string Data)
 {
     public static RegValue Dword(uint v) => new(RegKind.Dword, v.ToString(System.Globalization.CultureInfo.InvariantCulture));
     public static RegValue Str(string s) => new(RegKind.String, s);
+    public static RegValue Bin(byte[] b) => new(RegKind.Binary, Convert.ToHexString(b));
+    public byte[] AsBytes => Convert.FromHexString(Data);
     public uint AsDword => uint.Parse(Data, System.Globalization.CultureInfo.InvariantCulture);
 }
 
@@ -22,6 +24,7 @@ public interface IRegistryStore
     RegValue? Get(RegHive hive, string key, string name);
     void Set(RegHive hive, string key, string name, RegValue value);
     void Delete(RegHive hive, string key, string name);
+    IReadOnlyList<string> ValueNames(RegHive hive, string key);
 }
 
 public interface IPowerApi
@@ -41,13 +44,20 @@ public interface IDisplayApi
     void SetRefreshRate(string device, int hz);
 }
 
-public sealed class Platform(IRegistryStore registry, IPowerApi power, IDisplayApi display)
+public sealed class Platform(
+    IRegistryStore registry, IPowerApi power, IDisplayApi display,
+    IPowerPlanApi? plans = null, INvidiaSettings? nvidia = null, IVendorPerformance? vendor = null, IInputApi? input = null)
 {
     public IRegistryStore Registry { get; } = registry;
     public IPowerApi Power { get; } = power;
     public IDisplayApi Display { get; } = display;
+    public IPowerPlanApi? Plans { get; } = plans;
+    public INvidiaSettings? Nvidia { get; } = nvidia;
+    public IVendorPerformance? Vendor { get; } = vendor;
+    public IInputApi? Input { get; } = input;
 
-    public static Platform Windows() => new(new WindowsRegistry(), new WindowsPower(), new WindowsDisplay());
+    public static Platform Windows() => new(new WindowsRegistry(), new WindowsPower(), new WindowsDisplay(),
+        new WindowsPowerPlans(), new WindowsNvidiaSettings(), AsusPerformance.TryCreate(), new WindowsInput());
 }
 
 // ---- Real implementations ---------------------------------------------------------------------
@@ -90,6 +100,7 @@ public sealed class WindowsRegistry : IRegistryStore
         {
             int i => RegValue.Dword(unchecked((uint)i)),
             string s => RegValue.Str(s),
+            byte[] b => RegValue.Bin(b),
             null => null,
             _ => throw new NotSupportedException($"Registry value {key}\\{name} has unsupported type {v.GetType().Name}."),
         };
@@ -98,14 +109,24 @@ public sealed class WindowsRegistry : IRegistryStore
     public void Set(RegHive hive, string key, string name, RegValue value)
     {
         using var k = Root(hive).CreateSubKey(key, writable: true);
-        if (value.Kind == RegKind.Dword) k.SetValue(name, unchecked((int)value.AsDword), RegistryValueKind.DWord);
-        else k.SetValue(name, value.Data, RegistryValueKind.String);
+        switch (value.Kind)
+        {
+            case RegKind.Dword: k.SetValue(name, unchecked((int)value.AsDword), RegistryValueKind.DWord); break;
+            case RegKind.Binary: k.SetValue(name, value.AsBytes, RegistryValueKind.Binary); break;
+            default: k.SetValue(name, value.Data, RegistryValueKind.String); break;
+        }
     }
 
     public void Delete(RegHive hive, string key, string name)
     {
         using var k = Root(hive).OpenSubKey(key, writable: true);
         k?.DeleteValue(name, throwOnMissingValue: false);
+    }
+
+    public IReadOnlyList<string> ValueNames(RegHive hive, string key)
+    {
+        using var k = Root(hive).OpenSubKey(key);
+        return k?.GetValueNames() ?? [];
     }
 }
 

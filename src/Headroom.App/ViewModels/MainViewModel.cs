@@ -52,13 +52,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private DateTime? _recordEndsUtc;
     private string? _lastCaptureDir;
     private SystemContext? _context;
-    private readonly TweakCatalog _catalog = new(Platform.Windows());
+    private readonly Platform _platform = Platform.Windows();
+    private readonly TweakCatalog _catalog;
     private readonly TweakEngine _tweaks;
     private int _tick;
 
     public MainViewModel()
     {
         IsElevated = FrameCapture.IsElevated;
+        _catalog = new TweakCatalog(_platform);
 
         foreach (var t in new[] { _cpu, _thread, _cpuClk, _ram, _disk, _power, _gpu, _gpuTemp, _gpuPower, _gpuClk, _vram, _gpuLimit })
             Tiles.Add(t);
@@ -116,6 +118,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshTweaks();
         InitPhase5();
         InitShell();
+        InitOptimize();
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
         _timer.Tick += (_, _) => Refresh();
@@ -516,10 +519,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         foreach (var t in _catalog.Global()) Tweaks.Add(ToVm(t));
 
         GameTweaks.Clear();
-        if (_gameExe != null) GameTweaks.Add(ToVm(_catalog.GpuPreference(_gameExe)));
+        if (_gameExe != null) foreach (var t in _catalog.ForGame(_gameExe)) GameTweaks.Add(ToVm(t));
 
         // Changes Headroom made for games not currently selected stay visible and revertable.
-        foreach (var a in _tweaks.Active().Where(a => a.TweakId == TweakCatalog.GpuPreferenceId && a.Target != _gameExe))
+        string[] perGame = [TweakCatalog.GpuPreferenceId, TweakCatalog.CpuPriorityId, TweakCatalog.FullscreenOptId];
+        foreach (var a in _tweaks.Active().Where(a => perGame.Contains(a.TweakId) && a.Target != _gameExe))
             if (_catalog.Resolve(a.TweakId, a.Target) is { } other) GameTweaks.Add(ToVm(other));
 
         TweakHistory.Clear();
@@ -530,6 +534,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         if (TweakHistory.Count == 0) TweakHistory.Add("No changes yet.");
         RefreshAdvanced();
+        RefreshOptimize();
         RefreshProfiles();
         RefreshBenchOptions();
         CommandManager.InvalidateRequerySuggested();
@@ -548,10 +553,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var by = active.Source?.StartsWith(Headroom.Core.Profiles.ProfileRunner.SourcePrefix) == true
                 ? $"Applied by profile ({active.Source[Headroom.Core.Profiles.ProfileRunner.SourcePrefix.Length..]})"
                 : "Applied by Headroom";
+            if (t.Category == "Startup")
+                return new TweakVm(t.TargetLabel ?? t.Title, null, t.Description, t.ExpectedImpact, state.Current, "Disabled by Headroom", Good,
+                    needsAdmin ? null : "Enable", needsAdmin ? null : new RelayCommand(() => RunTweak(() => _tweaks.Revert(active)), () => !_tweakBusy));
             return new TweakVm(t.Title, t.TargetLabel, t.Description, t.ExpectedImpact, state.Current,
                 needsAdmin ? by + " · revert needs admin" : by, Good,
                 needsAdmin ? null : "Revert", needsAdmin ? null : new RelayCommand(() => RunTweak(() => _tweaks.Revert(active)), () => !_tweakBusy));
         }
+
+        if (t.Category == "Startup")
+            return state.Status == TweakStatus.NotApplied
+                ? new TweakVm(t.TargetLabel ?? t.Title, null, t.Description, t.ExpectedImpact, state.Current, needsAdmin ? "Needs admin" : "Starts with Windows", needsAdmin ? Neutral : Hot,
+                    needsAdmin ? null : "Disable", needsAdmin ? null : new RelayCommand(() => RunTweak(() => _tweaks.Apply(t)), () => !_tweakBusy))
+                : new TweakVm(t.TargetLabel ?? t.Title, null, t.Description, t.ExpectedImpact, state.Current, "Disabled", Neutral, null, null);
 
         return state.Status switch
         {
@@ -740,6 +754,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _timer.Stop();
         _benchTimer?.Stop();
         _profileTimer?.Stop();
+        try { _boost?.Stop(); } catch { /* best effort on exit */ }
         _recorder?.Dispose();
         _frames?.Dispose();
         _sensors.Dispose();
