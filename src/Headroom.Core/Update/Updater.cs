@@ -103,6 +103,20 @@ public sealed class Updater(string repo, Version current, HttpClient? http = nul
         return new(UpdateCheckOutcome.Available, $"Version {Display(v)} is available.", info);
     }
 
+    /// <summary>Release notes are Markdown; show them as plain text (bold/code/link markup removed, bullets kept).</summary>
+    public static string PlainText(string markdown)
+    {
+        var lines = markdown.Replace("\r\n", "\n").Split('\n').Select(l =>
+        {
+            var t = l.TrimEnd();
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"^\s{0,3}#{1,6}\s+", "");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"^(\s*)[-*]\s+", "$1• ");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"\[([^\]]+)\]\([^)]+\)", "$1");
+            return t.Replace("**", "").Replace("__", "").Replace("`", "");
+        });
+        return string.Join("\n", lines).Trim();
+    }
+
     /// <summary>"v1.2.3", "1.2", "V2.0.0-beta" → Version; null if not a version.</summary>
     public static Version? ParseVersion(string? tag)
     {

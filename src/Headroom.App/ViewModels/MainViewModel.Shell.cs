@@ -125,7 +125,7 @@ public sealed partial class MainViewModel
             if (r.Update is { } u)
             {
                 UpdateTitle = $"Headroom {Updater.Display(u.Version)} is ready";
-                UpdateNotes = u.Notes.Length > 0 ? u.Notes : "No release notes.";
+                UpdateNotes = u.Notes.Length > 0 ? Updater.PlainText(u.Notes) : "No release notes.";
                 if (!userAsked) TrayNotify?.Invoke($"Headroom {Updater.Display(u.Version)} is available. Open Settings to install.");
             }
         }

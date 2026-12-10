@@ -110,4 +110,9 @@ public class UpdaterTests
         }
         finally { File.Delete(f); }
     }
+
+    [Fact]
+    public void Release_notes_render_as_plain_text()
+        => Assert.Equal("Title\n\nGet Headroom.exe now.\n• one\n• see docs",
+            Updater.PlainText("## Title\r\n\r\n**Get `Headroom.exe` now.**\n- one\n* see [docs](https://example.invalid)"));
 }
